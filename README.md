@@ -16,6 +16,20 @@ Traffic volume forecasting from weather and time-of-day data, built for MachineH
 
 The task: given weather conditions (temperature, rainfall, snowfall, cloud cover) and a timestamp, predict traffic volume. The signal isn't in the raw features so much as in how time is encoded — hour-of-day and day-of-week matter far more to traffic than any linear timestamp value, and naively feeding a linear time feature into a model throws that structure away.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Raw train/test CSVs\nweather + timestamp + traffic volume] --> B["Clean\ndrop sensor-fault outliers\n(temp / rainfall / snowfall)"]
+    B --> C["Engineer cyclical time features\nhour, weekday, day-of-year -> sin/cos pairs\n+ is_weekend, one-hot weather"]
+    C --> D["Feature selection\nXGBRegressor + RFECV, 5-fold CV, scored on R2"]
+    D --> E["Top-7 selected features\n(all time-derived)"]
+    E --> F["Final model\nCatBoostRegressor"]
+    F --> G[Leaderboard predictions]
+```
+
+This is a standard tabular ML pipeline shape (clean → engineer → select → fit), not a novel architecture — what's specific to this project is which step the real work landed in: feature selection, not model choice. Swapping the final estimator (CatBoost vs. XGBoost vs. anything else) barely moved the needle next to getting the time encoding right.
+
 ## Approach
 
 1. **Cleaning** — dropped rows with physically implausible sensor readings (e.g. temperature below freezing-in-Kelvin territory that's clearly a sensor fault, rainfall/snowfall outliers beyond plausible hourly totals).
